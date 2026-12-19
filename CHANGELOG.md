@@ -1,5 +1,16 @@
 # Changelog — DiamantUtils
 
+## 2.16 — Champs des fiches : masquer des champs natifs
+
+- Nouvelle fonctionnalité `DIAMANTUTILS_HIDEFIELDS_ENABLED` (désactivée par défaut), onglet **Champs des fiches** de la configuration.
+- Fiches : tiers, contact, produit, devis, commande client, expédition, facture client, commande et facture fournisseur, réception, projet, intervention. Nouveaux contextes de hook `thirdpartycard`, `contactcard`, `invoicecard`, `invoicesuppliercard`, `projectcard`, `interventioncard` (méthode `printCommonFooter`).
+- Un champ est reconnu par son libellé (Dolibarr n'identifie pas les lignes de ses fiches). Lignes masquées par `js/hidefields.js` à l'affichage ; lignes d'objet, tableaux internes et attributs supplémentaires ignorés. Champ obligatoire (`fieldrequired`) jamais masqué.
+- Catalogue des libellés rempli quand un administrateur ouvre une fiche ; liste par fiche dans l'onglet, avec bouton afficher/masquer et « oublier ».
+- Mode réglage (administrateurs, session) : bouton **Champs** en bas à droite des fiches, œil devant chaque libellé, champs masqués visibles en grisé. `ajax/hidefields.php` (POST, jeton vérifié, administrateur).
+- Stockage : constantes `DIAMANTUTILS_HIDEFIELDS_<CONTEXTE>` (masqués) et `DIAMANTUTILS_HIDEFIELDS_CAT_<CONTEXTE>` (catalogue), JSON.
+- Limites : masquage d'affichage seulement (donnée présente dans la page, les PDF, les listes, l'API) ; un libellé traduit dans une autre langue ou renommé par une mise à jour de Dolibarr n'est plus reconnu (le champ réapparaît) ; bandeau de référence non concerné.
+- Mise à jour : déposer les fichiers, **désactiver puis réactiver le module** (hooks), puis activer la fonctionnalité.
+
 ## 2.15 — Renommer un lot
 
 - Fiche lot : bouton **Renommer le lot** (hook `productlotcard` : `addMoreActionsButtons`, `formConfirm`, `doActions`). Nouveau numéro saisi dans une confirmation.
