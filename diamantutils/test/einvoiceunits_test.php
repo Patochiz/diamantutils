@@ -127,6 +127,12 @@ $results[] = array('Livraison : adresse de facturation = siège', '35063 / RENNE
 $bshipped = array('buyerLegalOrgId' => '749200014', 'buyername' => 'AGENCE', 'buyercountry' => 'FR', '_shipFromContactShip' => array('name' => 'ENTREPOT', 'zip' => '29200', 'country' => 'FR'));
 diamantutils_einvoiceunits_buyer($bshipped, $parent, '749200014');
 $results[] = array('Livraison déjà choisie (contact) : intacte', 'ENTREPOT', (string) $bshipped['_shipFromContactShip']['name'], $bshipped['_shipFromContactShip']['name'] === 'ENTREPOT');
+$bs1 = array('buyerLegalOrgId' => '749200014', 'buyername' => 'AGENCE 14', 'buyerpostcode' => '14400', 'buyercity' => 'BAYEUX', 'buyercountry' => 'FR', '_shipFromContactShip' => array('name' => 'AGENCE 14', 'zip' => '14400', 'town' => 'BAYEUX', 'country' => 'FR'));
+diamantutils_einvoiceunits_buyer($bs1, $parent, '749200014');
+$results[] = array('Livraison : contact à l\'agence, référence = siège', '14400 / 35063', $bs1['_shipFromContactShip']['zip'].' / '.$bs1['_shipFromContactBill']['zip'], $bs1['_shipFromContactShip']['zip'] === '14400' && $bs1['_shipFromContactBill']['zip'] === '35063');
+$bs2 = array('buyerLegalOrgId' => '749200014', 'buyername' => 'AGENCE 14', 'buyerpostcode' => '14400', 'buyercity' => 'BAYEUX', 'buyercountry' => 'FR', '_shipFromContactShip' => array('name' => 'SIEGE', 'zip' => '35063', 'town' => 'RENNES Cedex', 'country' => 'FR'));
+diamantutils_einvoiceunits_buyer($bs2, $parent, '749200014');
+$results[] = array('Livraison : contact au siège, retour à l\'agence', '14400', (string) $bs2['_shipFromContactShip']['zip'], $bs2['_shipFromContactShip']['zip'] === '14400');
 $binv2 = array('buyerLegalOrgId' => '749200051', 'buyername' => 'DEJA SIEGE');
 $ok2 = diamantutils_einvoiceunits_buyer($binv2, $parent, '749200014');
 $results[] = array('Acheteur déjà remplacé par einvoicing : intact', 'non', $ok2 ? 'oui' : 'non', $ok2 === false && $binv2['buyername'] === 'DEJA SIEGE');
