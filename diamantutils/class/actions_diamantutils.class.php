@@ -889,8 +889,9 @@ jQuery(function ($) {
 						'country_code' => $parent->country_code,
 						'vat' => $parent->tva_intra,
 						'siren' => $siren,
+						'siret' => $parent->idprof2,
 						'alias' => $parent->name_alias,
-					), $invoicedsiren);
+					), $invoicedsiren, $thirdparty->idprof2);
 					dol_syslog(__METHOD__.' '.$ref.' : acheteur '.($replaced ? 'remplacé par la maison mère '.$parent->name : 'inchangé (maison mère sans identifiant ou acheteur déjà remplacé)'), LOG_INFO);
 				}
 			}

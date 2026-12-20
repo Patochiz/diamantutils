@@ -117,6 +117,18 @@ $parent2['siren'] = '';
 $ok3 = diamantutils_einvoiceunits_buyer($binv3, $parent2, '749200014');
 $results[] = array('Maison mère sans SIREN : intact', 'non', $ok3 ? 'oui' : 'non', $ok3 === false && $binv3['buyername'] === 'AGENCE');
 
+// Schéma 0009 d'einvoicing (BT-46 = SIRET) : le SIRET du siège remplace celui de l'agence
+$sinv = array('buyerLegalOrgId' => '749200014', 'buyerids' => '749200014', 'buyerGlobalIds' => array(array('schemeID' => '0009', 'value' => '74920001400169')));
+$sparent = $parent;
+$sparent['siren'] = '749200051';
+$sparent['siret'] = '749 200 051 00151';
+diamantutils_einvoiceunits_buyer($sinv, $sparent, '749200014', '749 200 014 00169');
+$results[] = array('Schéma 0009 : SIRET du siège', '74920005100151', (string) $sinv['buyerGlobalIds'][0]['value'], ($sinv['buyerGlobalIds'][0]['value'] ?? '') === '74920005100151');
+$sinv2 = array('buyerLegalOrgId' => '749200014', 'buyerids' => '749200014', 'buyerGlobalIds' => array(array('schemeID' => '0009', 'value' => '74920001400169')));
+$sparent['siret'] = '';
+diamantutils_einvoiceunits_buyer($sinv2, $sparent, '749200014', '74920001400169');
+$results[] = array('Schéma 0009 : siège sans SIRET, identifiant de l\'agence retiré', '0', (string) count($sinv2['buyerGlobalIds']), count($sinv2['buyerGlobalIds']) === 0);
+
 llxHeader('', 'DiamantUtils - Tests des unités de la facture électronique');
 print load_fiche_titre('DiamantUtils - Tests des unités de la facture électronique', '', 'generic');
 

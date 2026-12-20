@@ -167,11 +167,12 @@ function diamantutils_einvoiceunits_discounts(array &$linesData, array &$invoice
  * été remplacé par einvoicing (identifiant légal différent de celui du tiers de la facture).
  *
  * @param	array	$invoiceData	En-tête de l'XML, modifié par référence
- * @param	array	$parent			Maison mère : name, address, zip, town, country_code, vat, siren, alias
+ * @param	array	$parent			Maison mère : name, address, zip, town, country_code, vat, siren, siret, alias
  * @param	string	$invoicedSiren	Identifiant légal du tiers de la facture (celui qu'einvoicing a mis dans l'XML)
+ * @param	string	$invoicedSiret	SIRET du tiers de la facture : identifiant BT-46 quand einvoicing est réglé sur le schéma 0009
  * @return	bool					true si l'acheteur a été remplacé
  */
-function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $invoicedSiren)
+function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $invoicedSiren, $invoicedSiret = '')
 {
 	$oldid = trim((string) ($invoiceData['buyerLegalOrgId'] ?? ''));
 	if (trim((string) $invoicedSiren) !== $oldid || trim((string) ($parent['siren'] ?? '')) === '') {
@@ -201,11 +202,22 @@ function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $i
 		$invoiceData['buyerids'] = $newid;
 	}
 	if (!empty($invoiceData['buyerGlobalIds']) && is_array($invoiceData['buyerGlobalIds'])) {
+		$oldsiret = $strip($invoicedSiret);
+		$newsiret = $strip($parent['siret'] ?? '');
 		foreach ($invoiceData['buyerGlobalIds'] as $k => $g) {
-			if (is_array($g) && trim((string) ($g['value'] ?? '')) === $oldid) {
+			$gv = is_array($g) ? trim((string) ($g['value'] ?? '')) : '';
+			if ($gv === $oldid) {
 				$invoiceData['buyerGlobalIds'][$k]['value'] = $newid;
+			} elseif ($oldsiret !== '' && $gv === $oldsiret) {
+				// Schéma 0009 (SIRET) d'einvoicing : le SIRET du siège, jamais celui de l'agence avec l'adresse du siège
+				if ($newsiret !== '') {
+					$invoiceData['buyerGlobalIds'][$k]['value'] = $newsiret;
+				} else {
+					unset($invoiceData['buyerGlobalIds'][$k]);
+				}
 			}
 		}
+		$invoiceData['buyerGlobalIds'] = array_values($invoiceData['buyerGlobalIds']);
 	}
 	// Adresse électronique de l'acheteur (BT-49) bâtie sur le SIREN
 	if ($oldid !== '' && !empty($invoiceData['buyerCommunicationUri']) && strpos((string) $invoiceData['buyerCommunicationUri'], $oldid) !== false) {
