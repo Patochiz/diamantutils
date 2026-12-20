@@ -529,3 +529,7 @@ DiamantutilsHFCtx_receptioncard = Reception
 DiamantutilsHFCtx_invoicesuppliercard = Supplier invoice
 DiamantutilsHFCtx_projectcard = Project
 DiamantutilsHFCtx_interventioncard = Intervention
+DiamantutilsEInvDiscountEnabled = E-invoice discount: document-level allowance instead of a negative line
+DiamantutilsEInvDiscountEnabledDesc = A free line with a negative price (the early-payment discount) is rejected by EN16931 rule BR-27 (negative net price). This moves it out of the XML lines and writes it as a document-level allowance; the XML totals are adjusted (VAT and tax basis are unchanged). The PDF is not modified. Credit notes are not processed. Disable if einvoicing handles this case.
+DiamantutilsEInvParentEnabled = E-invoice: buyer = parent company of the third party
+DiamantutilsEInvParentEnabledDesc = For orders placed by a branch and invoiced to the head office: if the invoice third party has a parent company ("Parent company" field of the third party), the XML buyer (name, address, SIREN, VAT number) is the parent company; the order reference and the delivery stay those of the branch. No effect if the parent company has no SIREN. Disable if einvoicing handles this case.

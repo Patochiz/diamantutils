@@ -37,8 +37,7 @@
  *    ne connaît pas supplierorder), avec contrôle des doublons dans les deux sens.
  *
  * Facture électronique (module einvoicing, contexte einvoicegeneration) :
- *  - beforeEinvoiceXmlBuild : code unité UN/ECE des lignes restées en C62 et n° de TVA sans espace
- *    (lib/einvoiceunits.lib.php).
+ *  - beforeEinvoiceXmlBuild : code unité UN/ECE des lignes restées en C62 (lib/einvoiceunits.lib.php).
  * Champs des fiches (fiches tiers, contact, produit, devis, commande, expédition, facture,
  * commande et facture fournisseur, réception, projet, intervention) :
  *  - printCommonFooter : masquage des champs choisis (lib/hidefields.lib.php, js/hidefields.js).
@@ -820,8 +819,7 @@ jQuery(function ($) {
 
 	/**
 	 * Module einvoicing, avant la construction du XML CII : corrige le code unité (BT-130) des lignes
-	 * restées en C62 alors que la ligne a une unité Dolibarr (m², ml, t, kg…), et retire les espaces
-	 * des n° de TVA
+	 * restées en C62 alors que la ligne a une unité Dolibarr (m², ml, t, kg…)
 	 *
 	 * Option DIAMANTUTILS_EINVOICE_UNITS. Ne touche pas aux lignes dont einvoicing a déjà choisi l'unité.
 	 *
@@ -836,35 +834,67 @@ jQuery(function ($) {
 		if (!function_exists('diamantutils_einvoiceunits_enabled')) {
 			dol_include_once('/diamantutils/lib/einvoiceunits.lib.php');
 		}
-		if (!diamantutils_einvoiceunits_enabled()) {
-			return 0;
-		}
+		$ref = (string) ($parameters['object']->ref ?? '');
+		$hasinvoice = !empty($parameters['invoiceData']) && is_array($parameters['invoiceData']);
+		$haslines = !empty($parameters['linesData']) && is_array($parameters['linesData']);
 
-		// N° de TVA sans espace (BT-31, BT-48)
-		if (!empty($parameters['invoiceData']) && is_array($parameters['invoiceData'])) {
-			$nbvat = diamantutils_einvoiceunits_vat($parameters['invoiceData']);
-			if ($nbvat > 0) {
-				dol_syslog(__METHOD__.' '.($parameters['object']->ref ?? '').' : espaces retirés de '.$nbvat.' n° de TVA', LOG_INFO);
+		// Unités (BT-130) et n° de TVA sans espace (BT-31, BT-48)
+		if (diamantutils_einvoiceunits_enabled()) {
+			if ($hasinvoice) {
+				$nbvat = diamantutils_einvoiceunits_vat($parameters['invoiceData']);
+				if ($nbvat > 0) {
+					dol_syslog(__METHOD__.' '.$ref.' : espaces retirés de '.$nbvat.' n° de TVA', LOG_INFO);
+				}
+			}
+			if ($haslines && !empty($parameters['object']->lines)) {
+				$units = diamantutils_einvoiceunits_map($this->db);
+				$invoicelines = array();
+				foreach ($parameters['object']->lines as $line) {
+					$invoicelines[] = array(
+						'ref' => (string) ($line->product_ref ?? ''),
+						'qty' => (float) $line->qty,
+						'unit' => (!empty($line->fk_unit) && !empty($units[(int) $line->fk_unit])) ? $units[(int) $line->fk_unit] : ''
+					);
+				}
+				$changed = diamantutils_einvoiceunits_apply($parameters['linesData'], $invoicelines);
+				foreach ($changed as $num => $c) {
+					dol_syslog(__METHOD__.' '.$ref.' ligne '.$num.' ('.$c['ref'].') : C62 => '.$c['unit'], LOG_INFO);
+				}
 			}
 		}
 
-		if (empty($parameters['linesData']) || empty($parameters['object']->lines)) {
-			return 0;
+		// Ligne à prix négatif (escompte) => remise de document (BR-27)
+		if (diamantutils_einvoiceunits_enabled('DIAMANTUTILS_EINVOICE_DISCOUNT') && $hasinvoice && $haslines) {
+			$done = diamantutils_einvoiceunits_discounts($parameters['linesData'], $parameters['invoiceData']);
+			foreach ($done as $num => $amount) {
+				dol_syslog(__METHOD__.' '.$ref.' ligne '.$num.' à prix négatif : remise de document de '.$amount, LOG_INFO);
+			}
 		}
 
-		$units = diamantutils_einvoiceunits_map($this->db);
-		$invoicelines = array();
-		foreach ($parameters['object']->lines as $line) {
-			$invoicelines[] = array(
-				'ref' => (string) ($line->product_ref ?? ''),
-				'qty' => (float) $line->qty,
-				'unit' => (!empty($line->fk_unit) && !empty($units[(int) $line->fk_unit])) ? $units[(int) $line->fk_unit] : ''
-			);
-		}
-
-		$changed = diamantutils_einvoiceunits_apply($parameters['linesData'], $invoicelines);
-		foreach ($changed as $num => $c) {
-			dol_syslog(__METHOD__.' '.($parameters['object']->ref ?? '').' ligne '.$num.' ('.$c['ref'].') : C62 => '.$c['unit'], LOG_INFO);
+		// Acheteur = maison mère du tiers de la facture
+		if (diamantutils_einvoiceunits_enabled('DIAMANTUTILS_EINVOICE_PARENT') && $hasinvoice) {
+			$thirdparty = $parameters['object']->thirdparty ?? null;
+			$parentid = is_object($thirdparty) ? (int) ($thirdparty->parent ?? 0) : 0;
+			if ($parentid > 0 && $parentid != (int) $thirdparty->id) {
+				require_once DOL_DOCUMENT_ROOT.'/societe/class/societe.class.php';
+				$parent = new Societe($this->db);
+				if ($parent->fetch($parentid) > 0) {
+					$siren = function_exists('idprof') ? (string) idprof($parent) : (string) $parent->idprof1;
+					$invoicedsiren = function_exists('idprof') ? (string) idprof($thirdparty) : (string) $thirdparty->idprof1;
+					$replaced = diamantutils_einvoiceunits_buyer($parameters['invoiceData'], array(
+						'name' => $parent->name,
+						'address' => $parent->address,
+						'zip' => $parent->zip,
+						'town' => $parent->town,
+						'country_code' => $parent->country_code,
+						'vat' => $parent->tva_intra,
+						'siren' => $siren,
+						'siret' => $parent->idprof2,
+						'alias' => $parent->name_alias,
+					), $invoicedsiren, $thirdparty->idprof2);
+					dol_syslog(__METHOD__.' '.$ref.' : acheteur '.($replaced ? 'remplacé par la maison mère '.$parent->name : 'inchangé (maison mère sans identifiant ou acheteur déjà remplacé)'), LOG_INFO);
+				}
+			}
 		}
 
 		return 0;
