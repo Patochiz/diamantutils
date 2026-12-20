@@ -37,7 +37,8 @@
  *    ne connaît pas supplierorder), avec contrôle des doublons dans les deux sens.
  *
  * Facture électronique (module einvoicing, contexte einvoicegeneration) :
- *  - beforeEinvoiceXmlBuild : code unité UN/ECE des lignes restées en C62 (lib/einvoiceunits.lib.php).
+ *  - beforeEinvoiceXmlBuild : code unité UN/ECE des lignes restées en C62 et n° de TVA sans espace
+ *    (lib/einvoiceunits.lib.php).
  * Champs des fiches (fiches tiers, contact, produit, devis, commande, expédition, facture,
  * commande et facture fournisseur, réception, projet, intervention) :
  *  - printCommonFooter : masquage des champs choisis (lib/hidefields.lib.php, js/hidefields.js).
@@ -819,7 +820,8 @@ jQuery(function ($) {
 
 	/**
 	 * Module einvoicing, avant la construction du XML CII : corrige le code unité (BT-130) des lignes
-	 * restées en C62 alors que la ligne a une unité Dolibarr (m², ml, t, kg…)
+	 * restées en C62 alors que la ligne a une unité Dolibarr (m², ml, t, kg…), et retire les espaces
+	 * des n° de TVA
 	 *
 	 * Option DIAMANTUTILS_EINVOICE_UNITS. Ne touche pas aux lignes dont einvoicing a déjà choisi l'unité.
 	 *
@@ -834,7 +836,19 @@ jQuery(function ($) {
 		if (!function_exists('diamantutils_einvoiceunits_enabled')) {
 			dol_include_once('/diamantutils/lib/einvoiceunits.lib.php');
 		}
-		if (!diamantutils_einvoiceunits_enabled() || empty($parameters['linesData']) || empty($parameters['object']->lines)) {
+		if (!diamantutils_einvoiceunits_enabled()) {
+			return 0;
+		}
+
+		// N° de TVA sans espace (BT-31, BT-48)
+		if (!empty($parameters['invoiceData']) && is_array($parameters['invoiceData'])) {
+			$nbvat = diamantutils_einvoiceunits_vat($parameters['invoiceData']);
+			if ($nbvat > 0) {
+				dol_syslog(__METHOD__.' '.($parameters['object']->ref ?? '').' : espaces retirés de '.$nbvat.' n° de TVA', LOG_INFO);
+			}
+		}
+
+		if (empty($parameters['linesData']) || empty($parameters['object']->lines)) {
 			return 0;
 		}
 

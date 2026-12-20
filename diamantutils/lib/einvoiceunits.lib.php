@@ -8,6 +8,9 @@
  * modifier celui-ci : une mise à jour d'einvoicing ne l'écrase donc pas. Une ligne dont einvoicing a
  * déjà choisi une autre unité n'est jamais touchée. Désactiver l'option suffit si einvoicing gère un
  * jour les unités.
+ *
+ * Même hook : les n° de TVA (BT-31, BT-48) sont écrits sans espace (« FR41420510950 » et non
+ * « FR 41 420 510 950 »), comme le demandent les validateurs ; Dolibarr les saisit avec espaces.
  */
 
 /**
@@ -105,4 +108,42 @@ function diamantutils_einvoiceunits_map($db)
 		$db->free($resql);
 	}
 	return $map;
+}
+
+/**
+ * Retire les espaces des n° de TVA de l'XML (pur calcul, sans accès base)
+ *
+ * Touche sellervatnumber, buyervatnumber et les identifiants fiscaux de type VA (sellerTaxRegistations,
+ * buyerTaxRegistations : clés écrites ainsi dans einvoicing). Les identifiants d'un autre type (FC : SIREN)
+ * ne sont pas modifiés.
+ *
+ * @param	array	$invoiceData	Données de l'en-tête (invoiceData d'einvoicing), modifiées par référence
+ * @return	int						Nombre de valeurs modifiées
+ */
+function diamantutils_einvoiceunits_vat(array &$invoiceData)
+{
+	$nb = 0;
+	$strip = function ($value) {
+		return preg_replace('/\s+/u', '', (string) $value);
+	};
+
+	foreach (array('sellervatnumber', 'buyervatnumber') as $key) {
+		if (isset($invoiceData[$key]) && is_string($invoiceData[$key]) && $strip($invoiceData[$key]) !== $invoiceData[$key]) {
+			$invoiceData[$key] = $strip($invoiceData[$key]);
+			$nb++;
+		}
+	}
+	foreach (array('sellerTaxRegistations', 'buyerTaxRegistations') as $key) {
+		if (empty($invoiceData[$key]) || !is_array($invoiceData[$key])) {
+			continue;
+		}
+		foreach ($invoiceData[$key] as $i => $registration) {
+			if (is_array($registration) && ($registration['type'] ?? '') === 'VA' && isset($registration['value']) && $strip($registration['value']) !== $registration['value']) {
+				$invoiceData[$key][$i]['value'] = $strip($registration['value']);
+				$nb++;
+			}
+		}
+	}
+
+	return $nb;
 }
