@@ -24,6 +24,7 @@ dol_include_once('/diamantutils/class/diamantlot.class.php');
 dol_include_once('/diamantutils/lib/stocktable.lib.php');
 dol_include_once('/diamantutils/lib/stockcolisage.lib.php');
 dol_include_once('/diamantutils/lib/lotrename.lib.php');
+dol_include_once('/diamantutils/lib/hidefields.lib.php');
 require_once DOL_DOCUMENT_ROOT.'/categories/class/categorie.class.php';
 
 if (!$user->admin) {
@@ -34,7 +35,7 @@ $langs->loadLangs(array("admin", "stocks", "productbatch", "diamantutils@diamant
 
 $action = GETPOST('action', 'aZ09');
 $tab = GETPOST('tab', 'aZ09');
-if (!in_array($tab, array('transfo', 'soustraitance', 'customlist', 'descpropal', 'lot', 'costprice', 'linkso', 'stocktable', 'stockcolisage'))) {
+if (!in_array($tab, array('transfo', 'soustraitance', 'customlist', 'descpropal', 'lot', 'costprice', 'linkso', 'stocktable', 'stockcolisage', 'hidefields'))) {
 	$tab = 'transfo';
 }
 
@@ -60,8 +61,36 @@ if ($action == 'recalccolisage' && $tab == 'stockcolisage') {
 	$action = '';
 }
 
+// Champs des fiches : masquer / réafficher / oublier un champ, mode réglage (lien avec jeton, administrateur)
+if (in_array($action, array('hf_toggle', 'hf_forget', 'hf_setup')) && $tab == 'hidefields') {
+	$hf_ctx = GETPOST('ctx', 'aZ09');
+	$hf_label = diamantutils_hf_normalize(GETPOST('label', 'none'));
+	if (GETPOST('token', 'alpha') === '' || GETPOST('token', 'alpha') !== currentToken()) {
+		setEventMessages($langs->trans('DiamantutilsHFErrToken'), null, 'errors');
+	} elseif ($action == 'hf_setup') {
+		$_SESSION['diamantutils_hf_setup'] = (GETPOSTINT('mode') ? 1 : 0);
+	} elseif (!diamantutils_hf_valid_context($hf_ctx) || $hf_label === '') {
+		setEventMessages($langs->trans('DiamantutilsHFErrLabel'), null, 'errors');
+	} elseif ($action == 'hf_toggle') {
+		if (diamantutils_hf_set_hidden($db, $hf_ctx, $hf_label, GETPOSTINT('hide') > 0) < 0) {
+			setEventMessages($db->lasterror(), null, 'errors');
+		}
+	} elseif (diamantutils_hf_forget($db, $hf_ctx, $hf_label) < 0) {
+		setEventMessages($db->lasterror(), null, 'errors');
+	}
+	header('Location: '.$_SERVER['PHP_SELF'].'?tab=hidefields'.(diamantutils_hf_valid_context($hf_ctx) ? '#hf_'.$hf_ctx : ''));
+	exit;
+}
+
 if ($action == 'update') {
 	$error = 0;
+
+	if ($tab == 'hidefields') {
+		$enabled = GETPOSTINT('DIAMANTUTILS_HIDEFIELDS_ENABLED') ? 1 : 0;
+		if (dolibarr_set_const($db, 'DIAMANTUTILS_HIDEFIELDS_ENABLED', $enabled, 'chaine', 0, '', $conf->entity) < 0) {
+			$error++;
+		}
+	}
 
 	if ($tab == 'transfo') {
 		$enabled = GETPOSTINT('DIAMANTUTILS_TRANSFO_ENABLED') ? 1 : 0;
@@ -602,11 +631,73 @@ if ($tab == 'stockcolisage') {
 	diamantutils_setup_row($langs->trans('DiamantutilsStockColisageStatus'), $langs->trans('DiamantutilsStockColisageRights'), $status);
 }
 
+if ($tab == 'hidefields') {
+	diamantutils_setup_row(
+		$langs->trans('DiamantutilsFeatureEnabled'),
+		$langs->trans('DiamantutilsHFEnabledDesc'),
+		$form->selectyesno('DIAMANTUTILS_HIDEFIELDS_ENABLED', diamantutils_hf_enabled() ? 1 : 0, 1)
+	);
+
+	// État : hooks enregistrés (module réactivé) pour chaque fiche
+	$hooks = (isset($conf->modules_parts['hooks']['diamantutils']) ? $conf->modules_parts['hooks']['diamantutils'] : array());
+	if (!is_array($hooks)) {
+		$hooks = explode(':', (string) $hooks);
+	}
+	$hf_missing = array_diff(array_keys(diamantutils_hf_contexts()), $hooks);
+	if (empty($hf_missing)) {
+		$status = img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans('DiamantutilsHFHookOk');
+	} else {
+		$status = img_warning('', 'class="pictofixedwidth"').'<span class="warning">'.$langs->trans('DiamantutilsHFHookMissing', implode(', ', $hf_missing)).'</span>';
+	}
+	diamantutils_setup_row($langs->trans('DiamantutilsHFStatus'), '', $status);
+}
+
 print '</table>';
 
 print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
 
 print '</form>';
+
+// Champs des fiches : mode réglage et liste des champs rencontrés, par fiche
+if ($tab == 'hidefields' && diamantutils_hf_enabled()) {
+	$hf_base = $_SERVER['PHP_SELF'].'?tab=hidefields&token='.newToken();
+	$hf_setup = diamantutils_hf_setup_mode();
+
+	print '<br>';
+	print load_fiche_titre($langs->trans('DiamantutilsHFListTitle'), '', 'list');
+	print '<span class="opacitymedium">'.$langs->trans('DiamantutilsHFListDesc').'</span><br><br>';
+	print '<a class="button" href="'.dol_escape_htmltag($hf_base.'&action=hf_setup&mode='.($hf_setup ? 0 : 1)).'">'.img_picto('', ($hf_setup ? 'switch_on' : 'switch_off'), 'class="pictofixedwidth"').$langs->trans($hf_setup ? 'DiamantutilsHFSetupOn' : 'DiamantutilsHFSetupOff').'</a><br><br>';
+
+	foreach (diamantutils_hf_contexts() as $hf_ctx => $hf_name) {
+		$hf_catalog = diamantutils_hf_catalog($hf_ctx);
+		$hf_hidden = diamantutils_hf_hidden($hf_ctx);
+		// Champ masqué absent du catalogue (catalogue plein ou constante modifiée à la main) : affiché quand même
+		foreach ($hf_hidden as $hf_label) {
+			if (!in_array($hf_label, $hf_catalog, true)) {
+				$hf_catalog[] = $hf_label;
+			}
+		}
+
+		print '<table class="noborder centpercent" id="hf_'.dol_escape_htmltag($hf_ctx).'">';
+		print '<tr class="liste_titre"><td>'.$langs->trans($hf_name).' <span class="opacitymedium small">('.dol_escape_htmltag($hf_ctx).')</span></td>';
+		print '<td class="center width100">'.$langs->trans('DiamantutilsHFVisible').'</td><td class="center width50"></td></tr>';
+		if (empty($hf_catalog)) {
+			print '<tr class="oddeven"><td colspan="3"><span class="opacitymedium">'.$langs->trans('DiamantutilsHFNoField').'</span></td></tr>';
+		}
+		foreach ($hf_catalog as $hf_label) {
+			$hf_ishidden = in_array($hf_label, $hf_hidden, true);
+			$hf_args = '&ctx='.urlencode($hf_ctx).'&label='.urlencode($hf_label);
+			print '<tr class="oddeven">';
+			print '<td'.($hf_ishidden ? ' class="opacitymedium"' : '').'>'.dol_escape_htmltag($hf_label).'</td>';
+			print '<td class="center"><a href="'.dol_escape_htmltag($hf_base.'&action=hf_toggle'.$hf_args.'&hide='.($hf_ishidden ? 0 : 1)).'">';
+			print img_picto($langs->trans($hf_ishidden ? 'DiamantutilsHFShow' : 'DiamantutilsHFHide'), ($hf_ishidden ? 'switch_off' : 'switch_on'));
+			print '</a></td>';
+			print '<td class="center"><a href="'.dol_escape_htmltag($hf_base.'&action=hf_forget'.$hf_args).'">'.img_delete($langs->trans('DiamantutilsHFForget')).'</a></td>';
+			print '</tr>';
+		}
+		print '</table><br>';
+	}
+}
 
 // Colisage calculé : recalcul de tous les lots, et rapport du dernier recalcul
 if ($tab == 'stockcolisage') {
