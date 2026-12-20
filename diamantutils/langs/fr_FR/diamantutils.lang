@@ -528,3 +528,7 @@ DiamantutilsHFCtx_receptioncard = Réception
 DiamantutilsHFCtx_invoicesuppliercard = Facture fournisseur
 DiamantutilsHFCtx_projectcard = Projet
 DiamantutilsHFCtx_interventioncard = Intervention
+DiamantutilsEInvDiscountEnabled = Escompte de la facture électronique : remise de document au lieu d'une ligne négative
+DiamantutilsEInvDiscountEnabledDesc = Une ligne libre à prix négatif (l'escompte pour règlement comptant) est refusée par la règle BR-27 d'EN16931 (prix net négatif). Cette fonction la sort des lignes de l'XML et l'écrit comme une remise de document ; les totaux de l'XML sont ajustés (la TVA et la base d'imposition ne changent pas). Le PDF n'est pas modifié. Les avoirs ne sont pas traités. À désactiver si einvoicing gère ce cas.
+DiamantutilsEInvParentEnabled = Facture électronique : acheteur = maison mère du tiers
+DiamantutilsEInvParentEnabledDesc = Pour les commandes passées par une agence et facturées au siège : si le tiers de la facture a une maison mère (champ « Maison mère » de la fiche tiers), l'acheteur de l'XML (nom, adresse, SIREN, n° de TVA) est la maison mère ; la référence de commande et la livraison restent celles de l'agence. Sans effet si la maison mère n'a pas de SIREN. À désactiver si einvoicing gère ce cas.

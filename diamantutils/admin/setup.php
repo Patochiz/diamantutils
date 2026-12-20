@@ -210,6 +210,11 @@ if ($action == 'update') {
 		if (dolibarr_set_const($db, 'DIAMANTUTILS_EINVOICE_UNITS', $enabled, 'chaine', 0, '', $conf->entity) < 0) {
 			$error++;
 		}
+		foreach (array('DIAMANTUTILS_EINVOICE_DISCOUNT', 'DIAMANTUTILS_EINVOICE_PARENT') as $einvconst) {
+			if (dolibarr_set_const($db, $einvconst, GETPOSTINT($einvconst) ? 1 : 0, 'chaine', 0, '', $conf->entity) < 0) {
+				$error++;
+			}
+		}
 	}
 
 	if ($tab == 'stocktable') {
@@ -500,6 +505,16 @@ if ($tab == 'einvoiceunits') {
 		$langs->trans('DiamantutilsEInvUnitsEnabled'),
 		$langs->trans('DiamantutilsEInvUnitsEnabledDesc'),
 		$form->selectyesno('DIAMANTUTILS_EINVOICE_UNITS', getDolGlobalInt('DIAMANTUTILS_EINVOICE_UNITS'), 1)
+	);
+	diamantutils_setup_row(
+		$langs->trans('DiamantutilsEInvDiscountEnabled'),
+		$langs->trans('DiamantutilsEInvDiscountEnabledDesc'),
+		$form->selectyesno('DIAMANTUTILS_EINVOICE_DISCOUNT', getDolGlobalInt('DIAMANTUTILS_EINVOICE_DISCOUNT'), 1)
+	);
+	diamantutils_setup_row(
+		$langs->trans('DiamantutilsEInvParentEnabled'),
+		$langs->trans('DiamantutilsEInvParentEnabledDesc'),
+		$form->selectyesno('DIAMANTUTILS_EINVOICE_PARENT', getDolGlobalInt('DIAMANTUTILS_EINVOICE_PARENT'), 1)
 	);
 
 	// État : module einvoicing présent, hook enregistré (module réactivé)

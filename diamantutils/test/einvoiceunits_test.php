@@ -71,6 +71,52 @@ diamantutils_einvoiceunits_apply($lines2, array(array('ref' => 'A', 'qty' => 3, 
 $results[] = array('Lignes identiques : première', 'MTR', $lines2[1]['billedquantityunitcode'], $lines2[1]['billedquantityunitcode'] === 'MTR');
 $results[] = array('Lignes identiques : seconde', 'MTK', $lines2[2]['billedquantityunitcode'], $lines2[2]['billedquantityunitcode'] === 'MTK');
 
+// Escompte : ligne à prix négatif => remise de document (facture type FA2604-0011)
+$dlines = array(
+	1 => array('prodsellerid' => 'MO_300', 'billedquantity' => 12, 'netpriceamount' => 495.975, 'lineTotalAmount' => 5951.70, 'categoryCode' => 'S', 'rateApplicablePercent' => '20.00'),
+	2 => array('prodsellerid' => 'ESCOMPTE', 'billedquantity' => 1, 'netpriceamount' => -29.76, 'lineTotalAmount' => -29.76, 'categoryCode' => 'S', 'rateApplicablePercent' => '20.00', 'prodname' => 'ESCOMPTE', 'proddesc' => 'Escompte 0,5% (TVA 20,00%)'),
+	3 => array('prodsellerid' => 'AV', 'billedquantity' => -2, 'netpriceamount' => 10, 'lineTotalAmount' => -20, 'categoryCode' => 'S', 'rateApplicablePercent' => '20.00'),
+);
+$dinv = array('documenttypecode' => '380', 'lineTotalAmount' => 5921.94, 'allowanceTotalAmount' => 0.0, 'taxBasisTotalAmount' => 5921.94, '_globalDiscounts' => array());
+$dres = diamantutils_einvoiceunits_discounts($dlines, $dinv);
+$results[] = array('Escompte : ligne retirée', '2', implode(',', array_keys($dres)), array_keys($dres) === array(2));
+$results[] = array('Escompte : lignes restantes', '1,3', implode(',', array_keys($dlines)), array_keys($dlines) === array(1, 3));
+$results[] = array('Escompte : total des lignes', '5951.7', (string) $dinv['lineTotalAmount'], abs($dinv['lineTotalAmount'] - 5951.70) < 0.001);
+$results[] = array('Escompte : total des remises', '29.76', (string) $dinv['allowanceTotalAmount'], abs($dinv['allowanceTotalAmount'] - 29.76) < 0.001);
+$results[] = array('Escompte : base d\'imposition inchangée', '5921.94', (string) $dinv['taxBasisTotalAmount'], abs($dinv['taxBasisTotalAmount'] - 5921.94) < 0.001);
+$results[] = array('Escompte : BT-110 = lignes - remises', '5921.94', (string) round($dinv['lineTotalAmount'] - $dinv['allowanceTotalAmount'], 2), abs(($dinv['lineTotalAmount'] - $dinv['allowanceTotalAmount']) - $dinv['taxBasisTotalAmount']) < 0.001);
+$results[] = array('Escompte : remise de document (montant, TVA)', '29.76 / 20', $dinv['_globalDiscounts'][0]['value'].' / '.$dinv['_globalDiscounts'][0]['taxRate'], $dinv['_globalDiscounts'][0]['value'] == 29.76 && $dinv['_globalDiscounts'][0]['taxRate'] == 20.0);
+$results[] = array('Escompte : motif', 'Escompte 0,5% (TVA 20,00%)', $dinv['_globalDiscounts'][0]['reason'], $dinv['_globalDiscounts'][0]['reason'] === 'Escompte 0,5% (TVA 20,00%)');
+$results[] = array('Avoir (quantité négative, prix positif) intact', '3', isset($dlines[3]) ? '3' : '-', isset($dlines[3]));
+$credit = array('documenttypecode' => '381', 'lineTotalAmount' => 0, 'allowanceTotalAmount' => 0);
+$clines = array(1 => array('billedquantity' => 1, 'netpriceamount' => -5, 'lineTotalAmount' => -5));
+$cres = diamantutils_einvoiceunits_discounts($clines, $credit);
+$results[] = array('Facture d\'avoir non traitée', '0', (string) count($cres), count($cres) === 0 && isset($clines[1]));
+
+// Acheteur = maison mère
+$binv = array(
+	'buyername' => 'LANGLOIS SOBRETI 14', 'buyerids' => '749200014', 'buyerlineone' => '2 rue Paul le Caer', 'buyerlinetwo' => '', 'buyerlinethree' => '',
+	'buyerpostcode' => '14400', 'buyercity' => 'BAYEUX', 'buyercountry' => 'FR', 'buyervatnumber' => 'FR11749200014',
+	'buyerLegalOrgId' => '749200014', 'buyerGlobalIds' => array(array('schemeID' => '0225', 'value' => '749200014')),
+	'buyerCommunicationUri' => '749200014', 'buyerReference' => 'ALDI CARENTAN LES MARAIS 50', 'buyerTradingName' => '',
+);
+$parent = array('name' => 'LANGLOIS SOBRETI 35', 'address' => "ZI Sud Est\n23 Rue Frébardière CS 16329", 'zip' => '35063', 'town' => 'RENNES Cedex', 'country_code' => 'FR', 'vat' => 'FR 70 749 200 051', 'siren' => '749200051', 'alias' => '');
+$ok = diamantutils_einvoiceunits_buyer($binv, $parent, '749200014');
+$results[] = array('Acheteur : remplacé', 'oui', $ok ? 'oui' : 'non', $ok === true);
+$results[] = array('Acheteur : nom et ville', 'LANGLOIS SOBRETI 35 / RENNES Cedex', $binv['buyername'].' / '.$binv['buyercity'], $binv['buyername'] === 'LANGLOIS SOBRETI 35' && $binv['buyercity'] === 'RENNES Cedex');
+$results[] = array('Acheteur : adresse sur deux lignes', 'ZI Sud Est | 23 Rue Frébardière CS 16329', $binv['buyerlineone'].' | '.$binv['buyerlinetwo'], $binv['buyerlineone'] === 'ZI Sud Est' && $binv['buyerlinetwo'] === '23 Rue Frébardière CS 16329');
+$results[] = array('Acheteur : TVA sans espace', 'FR70749200051', $binv['buyervatnumber'], $binv['buyervatnumber'] === 'FR70749200051');
+$results[] = array('Acheteur : SIREN partout', '749200051', $binv['buyerLegalOrgId'].' '.$binv['buyerGlobalIds'][0]['value'].' '.$binv['buyerids'].' '.$binv['buyerCommunicationUri'], $binv['buyerLegalOrgId'] === '749200051' && $binv['buyerGlobalIds'][0]['value'] === '749200051' && $binv['buyerids'] === '749200051' && $binv['buyerCommunicationUri'] === '749200051');
+$results[] = array('Acheteur : référence de commande intacte', 'ALDI CARENTAN LES MARAIS 50', $binv['buyerReference'], $binv['buyerReference'] === 'ALDI CARENTAN LES MARAIS 50');
+$binv2 = array('buyerLegalOrgId' => '749200051', 'buyername' => 'DEJA SIEGE');
+$ok2 = diamantutils_einvoiceunits_buyer($binv2, $parent, '749200014');
+$results[] = array('Acheteur déjà remplacé par einvoicing : intact', 'non', $ok2 ? 'oui' : 'non', $ok2 === false && $binv2['buyername'] === 'DEJA SIEGE');
+$binv3 = array('buyerLegalOrgId' => '749200014', 'buyername' => 'AGENCE');
+$parent2 = $parent;
+$parent2['siren'] = '';
+$ok3 = diamantutils_einvoiceunits_buyer($binv3, $parent2, '749200014');
+$results[] = array('Maison mère sans SIREN : intact', 'non', $ok3 ? 'oui' : 'non', $ok3 === false && $binv3['buyername'] === 'AGENCE');
+
 llxHeader('', 'DiamantUtils - Tests des unités de la facture électronique');
 print load_fiche_titre('DiamantUtils - Tests des unités de la facture électronique', '', 'generic');
 

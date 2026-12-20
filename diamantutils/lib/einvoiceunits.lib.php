@@ -11,13 +11,14 @@
  */
 
 /**
- * Fonctionnalité « Unités de la facture électronique » active ? (désactivée par défaut)
+ * Fonctionnalité de la facture électronique active ? (désactivée par défaut)
  *
+ * @param	string	$const	Option : DIAMANTUTILS_EINVOICE_UNITS (unités, n° de TVA), _DISCOUNT (escompte), _PARENT (acheteur)
  * @return	bool
  */
-function diamantutils_einvoiceunits_enabled()
+function diamantutils_einvoiceunits_enabled($const = 'DIAMANTUTILS_EINVOICE_UNITS')
 {
-	return isModEnabled('diamantutils') && getDolGlobalInt('DIAMANTUTILS_EINVOICE_UNITS') > 0;
+	return isModEnabled('diamantutils') && getDolGlobalInt($const) > 0;
 }
 
 /**
@@ -105,4 +106,119 @@ function diamantutils_einvoiceunits_map($db)
 		$db->free($resql);
 	}
 	return $map;
+}
+
+/**
+ * Remplace les lignes à prix net négatif par des remises de document (pur calcul, sans accès base)
+ *
+ * Une ligne libre à prix unitaire négatif (typiquement l'escompte pour règlement comptant) viole la
+ * règle BR-27 (BT-146 ne peut pas être négatif). Elle sort des lignes et devient une remise de document
+ * (BG-20), comme einvoicing le fait déjà pour une remise fixe Dolibarr : _globalDiscounts, total des
+ * lignes et total des remises sont ajustés, la base d'imposition et la TVA ne changent pas. Les factures
+ * d'avoir ne sont pas traitées.
+ *
+ * @param	array	$linesData		Lignes de l'XML, modifiées par référence
+ * @param	array	$invoiceData	En-tête de l'XML, modifié par référence
+ * @return	array					Lignes converties : array(numéro de ligne => montant de la remise)
+ */
+function diamantutils_einvoiceunits_discounts(array &$linesData, array &$invoiceData)
+{
+	$done = array();
+	if (in_array((string) ($invoiceData['documenttypecode'] ?? ''), array('381', '503', '396', '262', '472'), true)) {
+		return $done;
+	}
+
+	foreach ($linesData as $i => $ld) {
+		$price = (float) ($ld['netpriceamount'] ?? 0);
+		$total = (float) ($ld['lineTotalAmount'] ?? 0);
+		if ($price >= 0 || $total >= 0 || (float) ($ld['billedquantity'] ?? 0) <= 0) {
+			continue;
+		}
+
+		$amount = round(-$total, 2);
+		$reason = trim((string) ($ld['proddesc'] ?? ''));
+		if ($reason === '') {
+			$reason = trim((string) ($ld['prodname'] ?? ''));
+		}
+		if (!isset($invoiceData['_globalDiscounts']) || !is_array($invoiceData['_globalDiscounts'])) {
+			$invoiceData['_globalDiscounts'] = array();
+		}
+		$invoiceData['_globalDiscounts'][] = array(
+			'value' => $amount,
+			'reason' => ($reason !== '' ? $reason : 'REMISE'),
+			'taxRate' => (float) ($ld['rateApplicablePercent'] ?? 0),
+			'categoryVAT' => (string) ($ld['categoryCode'] ?? 'S'),
+		);
+		$invoiceData['lineTotalAmount'] = round((float) ($invoiceData['lineTotalAmount'] ?? 0) + $amount, 2);
+		$invoiceData['allowanceTotalAmount'] = round((float) ($invoiceData['allowanceTotalAmount'] ?? 0) + $amount, 2);
+
+		unset($linesData[$i]);
+		$done[$i] = $amount;
+	}
+
+	return $done;
+}
+
+/**
+ * Remplace l'acheteur de l'XML par la maison mère du tiers de la facture (pur calcul, sans accès base)
+ *
+ * Nom, adresse, SIREN, n° de TVA et identifiants de l'acheteur viennent de la maison mère ; la référence
+ * acheteur (BT-10), la livraison et le reste du document ne changent pas. Sans effet si l'acheteur a déjà
+ * été remplacé par einvoicing (identifiant légal différent de celui du tiers de la facture).
+ *
+ * @param	array	$invoiceData	En-tête de l'XML, modifié par référence
+ * @param	array	$parent			Maison mère : name, address, zip, town, country_code, vat, siren, alias
+ * @param	string	$invoicedSiren	Identifiant légal du tiers de la facture (celui qu'einvoicing a mis dans l'XML)
+ * @return	bool					true si l'acheteur a été remplacé
+ */
+function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $invoicedSiren)
+{
+	$oldid = trim((string) ($invoiceData['buyerLegalOrgId'] ?? ''));
+	if (trim((string) $invoicedSiren) !== $oldid || trim((string) ($parent['siren'] ?? '')) === '') {
+		return false;
+	}
+	$newid = trim((string) $parent['siren']);
+	$strip = function ($value) {
+		return preg_replace('/\s+/u', '', (string) $value);
+	};
+
+	$lines = preg_split('/\R/u', trim((string) ($parent['address'] ?? '')));
+	$lines = array_values(array_filter(array_map('trim', $lines), 'strlen'));
+
+	$invoiceData['buyername'] = (string) $parent['name'];
+	$invoiceData['buyerlineone'] = $lines[0] ?? '';
+	$invoiceData['buyerlinetwo'] = $lines[1] ?? '';
+	$invoiceData['buyerlinethree'] = $lines[2] ?? '';
+	$invoiceData['buyerpostcode'] = (string) $parent['zip'];
+	$invoiceData['buyercity'] = (string) $parent['town'];
+	if (!empty($parent['country_code'])) {
+		$invoiceData['buyercountry'] = (string) $parent['country_code'];
+	}
+	$invoiceData['buyervatnumber'] = $strip($parent['vat'] ?? '');
+	$invoiceData['buyerLegalOrgId'] = $newid;
+	$invoiceData['buyerTradingName'] = trim((string) ($parent['alias'] ?? '')) !== trim((string) $parent['name']) ? trim((string) ($parent['alias'] ?? '')) : '';
+	if (!empty($invoiceData['buyerids'])) {
+		$invoiceData['buyerids'] = $newid;
+	}
+	if (!empty($invoiceData['buyerGlobalIds']) && is_array($invoiceData['buyerGlobalIds'])) {
+		foreach ($invoiceData['buyerGlobalIds'] as $k => $g) {
+			if (is_array($g) && trim((string) ($g['value'] ?? '')) === $oldid) {
+				$invoiceData['buyerGlobalIds'][$k]['value'] = $newid;
+			}
+		}
+	}
+	// Adresse électronique de l'acheteur (BT-49) bâtie sur le SIREN
+	if ($oldid !== '' && !empty($invoiceData['buyerCommunicationUri']) && strpos((string) $invoiceData['buyerCommunicationUri'], $oldid) !== false) {
+		$invoiceData['buyerCommunicationUri'] = str_replace($oldid, $newid, (string) $invoiceData['buyerCommunicationUri']);
+	}
+	// Identifiants fiscaux de l'acheteur (BT-48) s'il y en a
+	if (!empty($invoiceData['buyerTaxRegistrations']) && is_array($invoiceData['buyerTaxRegistrations'])) {
+		foreach ($invoiceData['buyerTaxRegistrations'] as $k => $r) {
+			if (is_array($r) && ($r['type'] ?? '') === 'VA') {
+				$invoiceData['buyerTaxRegistrations'][$k]['value'] = $strip($parent['vat'] ?? '');
+			}
+		}
+	}
+
+	return true;
 }
