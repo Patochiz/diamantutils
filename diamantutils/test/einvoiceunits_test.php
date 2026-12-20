@@ -122,6 +122,11 @@ $results[] = array('Acheteur : adresse sur deux lignes', 'ZI Sud Est | 23 Rue Fr
 $results[] = array('Acheteur : TVA sans espace', 'FR70749200051', $binv['buyervatnumber'], $binv['buyervatnumber'] === 'FR70749200051');
 $results[] = array('Acheteur : SIREN partout', '749200051', $binv['buyerLegalOrgId'].' '.$binv['buyerGlobalIds'][0]['value'].' '.$binv['buyerids'].' '.$binv['buyerCommunicationUri'], $binv['buyerLegalOrgId'] === '749200051' && $binv['buyerGlobalIds'][0]['value'] === '749200051' && $binv['buyerids'] === '749200051' && $binv['buyerCommunicationUri'] === '749200051');
 $results[] = array('Acheteur : référence de commande intacte', 'ALDI CARENTAN LES MARAIS 50', $binv['buyerReference'], $binv['buyerReference'] === 'ALDI CARENTAN LES MARAIS 50');
+$results[] = array('Livraison : reste à l\'agence', 'LANGLOIS SOBRETI 14 / 14400', ($binv['_shipFromContactShip']['name'] ?? '').' / '.($binv['_shipFromContactShip']['zip'] ?? ''), ($binv['_shipFromContactShip']['name'] ?? '') === 'LANGLOIS SOBRETI 14' && ($binv['_shipFromContactShip']['zip'] ?? '') === '14400' && ($binv['_shipFromContactShip']['town'] ?? '') === 'BAYEUX' && ($binv['_shipFromContactShip']['lineone'] ?? '') === '2 rue Paul le Caer');
+$results[] = array('Livraison : adresse de facturation = siège', '35063 / RENNES Cedex', ($binv['_shipFromContactBill']['zip'] ?? '').' / '.($binv['_shipFromContactBill']['town'] ?? ''), ($binv['_shipFromContactBill']['zip'] ?? '') === '35063' && ($binv['_shipFromContactBill']['town'] ?? '') === 'RENNES Cedex');
+$bshipped = array('buyerLegalOrgId' => '749200014', 'buyername' => 'AGENCE', 'buyercountry' => 'FR', '_shipFromContactShip' => array('name' => 'ENTREPOT', 'zip' => '29200', 'country' => 'FR'));
+diamantutils_einvoiceunits_buyer($bshipped, $parent, '749200014');
+$results[] = array('Livraison déjà choisie (contact) : intacte', 'ENTREPOT', (string) $bshipped['_shipFromContactShip']['name'], $bshipped['_shipFromContactShip']['name'] === 'ENTREPOT');
 $binv2 = array('buyerLegalOrgId' => '749200051', 'buyername' => 'DEJA SIEGE');
 $ok2 = diamantutils_einvoiceunits_buyer($binv2, $parent, '749200014');
 $results[] = array('Acheteur déjà remplacé par einvoicing : intact', 'non', $ok2 ? 'oui' : 'non', $ok2 === false && $binv2['buyername'] === 'DEJA SIEGE');

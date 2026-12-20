@@ -1,5 +1,9 @@
 # Changelog — DiamantUtils
 
+## 2.19 — Maison mère : la livraison reste à l'agence
+
+- Sans contact de livraison, einvoicing recopie l'acheteur dans la livraison (`ShipToTradeParty`). Avec l'option **Maison mère** (2.18), la livraison passait donc au siège avec l'acheteur. Elle est maintenant fixée à l'adresse de l'agence avant le remplacement de l'acheteur ; un contact de livraison déjà choisi n'est jamais écrasé.
+
 ## 2.18 — Facture électronique : escompte et maison mère
 
 - **Escompte** (option `DIAMANTUTILS_EINVOICE_DISCOUNT`) : une ligne libre à prix négatif (l'escompte du module escompte, produit 426) fait échouer les règles **BR-27** et **BR-FR-DEC-03** (prix net négatif). Le hook `beforeEinvoiceXmlBuild` la sort des lignes de l'XML et l'écrit comme remise de document (BG-20) ; total des lignes et total des remises sont ajustés, la base d'imposition et la TVA ne changent pas. Le PDF n'est pas touché ; les avoirs ne sont pas traités.
