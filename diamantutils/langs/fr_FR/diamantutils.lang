@@ -486,3 +486,10 @@ DiamantutilsLotRenameTable_mrp_production = Lignes de fabrication
 DiamantutilsLotRenameTable_stocktransfer_stocktransferline = Lignes de transfert de stock
 DiamantutilsLotRenameTable_diamantutils_transfo_det = Lignes de transformation
 DiamantutilsLotRenameTable_diamantutils_stockline = Lignes de l'ancien tableau de stock
+DiamantutilsEInvUnitsTabTitle = Unités facture électronique
+DiamantutilsEInvUnitsEnabled = Corriger les codes unité de la facture électronique (einvoicing)
+DiamantutilsEInvUnitsEnabledDesc = Le module einvoicing écrit « C62 » (pièce) sur toutes les lignes de l'XML. Cette fonction remplace ce code, pour les lignes restées en C62, par le code UN/ECE de l'unité Dolibarr de la ligne (m² = MTK, ml et m = MTR, t = TNE, kg = KGM, L = LTR, h = HUR, j = DAY…). Une ligne sans unité, ou d'une unité inconnue, reste en C62. À désactiver si une mise à jour d'einvoicing gère les unités.
+DiamantutilsEInvUnitsHookOk = Hook einvoicegeneration enregistré
+DiamantutilsEInvUnitsHookMissing = Hook einvoicegeneration non enregistré : désactivez puis réactivez le module.
+DiamantutilsEInvUnitsModuleOk = Module einvoicing actif
+DiamantutilsEInvUnitsModuleOff = Module einvoicing non actif : la fonction n'a aucun effet.

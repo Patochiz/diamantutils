@@ -36,6 +36,9 @@
  *  - doActions : addlink / addlinkbyref pour cette clé traités ici (getElementProperties()
  *    ne connaît pas supplierorder), avec contrôle des doublons dans les deux sens.
  *
+ * Facture électronique (module einvoicing, contexte einvoicegeneration) :
+ *  - beforeEinvoiceXmlBuild : code unité UN/ECE des lignes restées en C62 (lib/einvoiceunits.lib.php).
+ *
  * L'instance de cette classe est partagée par tous les hooks de la page et HookManager ne
  * vide pas resprints entre deux appels : chaque méthode le vide en entrée.
  */
@@ -778,6 +781,45 @@ jQuery(function ($) {
 		setEventMessages($langs->trans('DiamantutilsLotRenameDone', $old, $new), $details, 'mesgs');
 		header('Location: '.$_SERVER['PHP_SELF'].'?id='.((int) $object->id));
 		exit;
+	}
+
+	/**
+	 * Module einvoicing, avant la construction du XML CII : corrige le code unité (BT-130) des lignes
+	 * restées en C62 alors que la ligne a une unité Dolibarr (m², ml, t, kg…)
+	 *
+	 * Option DIAMANTUTILS_EINVOICE_UNITS. Ne touche pas aux lignes dont einvoicing a déjà choisi l'unité.
+	 *
+	 * @param	array		$parameters		Paramètres du hook (linesData par référence, object = facture)
+	 * @param	Object		$object			Protocole einvoicing
+	 * @param	string		$action			Action
+	 * @param	HookManager	$hookmanager	Gestionnaire de hooks
+	 * @return	int							0 = einvoicing continue
+	 */
+	public function beforeEinvoiceXmlBuild($parameters, &$object, &$action, $hookmanager)
+	{
+		if (!function_exists('diamantutils_einvoiceunits_enabled')) {
+			dol_include_once('/diamantutils/lib/einvoiceunits.lib.php');
+		}
+		if (!diamantutils_einvoiceunits_enabled() || empty($parameters['linesData']) || empty($parameters['object']->lines)) {
+			return 0;
+		}
+
+		$units = diamantutils_einvoiceunits_map($this->db);
+		$invoicelines = array();
+		foreach ($parameters['object']->lines as $line) {
+			$invoicelines[] = array(
+				'ref' => (string) ($line->product_ref ?? ''),
+				'qty' => (float) $line->qty,
+				'unit' => (!empty($line->fk_unit) && !empty($units[(int) $line->fk_unit])) ? $units[(int) $line->fk_unit] : ''
+			);
+		}
+
+		$changed = diamantutils_einvoiceunits_apply($parameters['linesData'], $invoicelines);
+		foreach ($changed as $num => $c) {
+			dol_syslog(__METHOD__.' '.($parameters['object']->ref ?? '').' ligne '.$num.' ('.$c['ref'].') : C62 => '.$c['unit'], LOG_INFO);
+		}
+
+		return 0;
 	}
 
 	/**

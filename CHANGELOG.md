@@ -1,5 +1,13 @@
 # Changelog — DiamantUtils
 
+## 2.16 — Unités de la facture électronique
+
+- Le module **einvoicing** écrit le code unité « C62 » (pièce) sur toutes les lignes de l'XML. Hook `beforeEinvoiceXmlBuild` (contexte `einvoicegeneration`) : les lignes restées en C62 prennent le code UN/ECE de l'unité Dolibarr de la ligne (m² → MTK, m et ml → MTR, t → TNE, kg → KGM, g → GRM, L → LTR, h → HUR, j → DAY…). Une ligne sans unité ou d'unité inconnue reste en C62.
+- Ne modifie pas einvoicing : une mise à jour du module ne l'écrase pas. Une ligne dont einvoicing a déjà choisi l'unité n'est jamais touchée. Les lignes de l'XML sont rapprochées de celles de la facture par référence produit et quantité.
+- Option `DIAMANTUTILS_EINVOICE_UNITS` (désactivée par défaut) dans l'onglet **Unités facture électronique** ; la désactiver suffit si einvoicing gère un jour les unités.
+- Mise à jour : déposer les fichiers, **désactiver puis réactiver le module** (hook), puis activer l'option. Si le correctif local avait été ajouté à `einvoicing/lib/buildinvoicelines.inc.php`, remettre le fichier d'origine d'einvoicing.
+- Test : `test/einvoiceunits_test.php` (administrateur).
+
 ## 2.15 — Renommer un lot
 
 - Fiche lot : bouton **Renommer le lot** (hook `productlotcard` : `addMoreActionsButtons`, `formConfirm`, `doActions`). Nouveau numéro saisi dans une confirmation.
