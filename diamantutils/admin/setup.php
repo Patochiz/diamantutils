@@ -35,7 +35,7 @@ $langs->loadLangs(array("admin", "stocks", "productbatch", "diamantutils@diamant
 
 $action = GETPOST('action', 'aZ09');
 $tab = GETPOST('tab', 'aZ09');
-if (!in_array($tab, array('transfo', 'soustraitance', 'customlist', 'descpropal', 'lot', 'costprice', 'linkso', 'stocktable', 'stockcolisage', 'hidefields'))) {
+if (!in_array($tab, array('transfo', 'soustraitance', 'customlist', 'descpropal', 'lot', 'costprice', 'linkso', 'stocktable', 'stockcolisage', 'hidefields', 'einvoiceunits'))) {
 	$tab = 'transfo';
 }
 
@@ -201,6 +201,13 @@ if ($action == 'update') {
 		}
 		$months = max(0, GETPOSTINT('DIAMANTUTILS_LINK_SUPPLIER_ORDERS_MONTHS'));
 		if (dolibarr_set_const($db, 'DIAMANTUTILS_LINK_SUPPLIER_ORDERS_MONTHS', $months, 'chaine', 0, '', $conf->entity) < 0) {
+			$error++;
+		}
+	}
+
+	if ($tab == 'einvoiceunits') {
+		$enabled = GETPOSTINT('DIAMANTUTILS_EINVOICE_UNITS') ? 1 : 0;
+		if (dolibarr_set_const($db, 'DIAMANTUTILS_EINVOICE_UNITS', $enabled, 'chaine', 0, '', $conf->entity) < 0) {
 			$error++;
 		}
 	}
@@ -484,6 +491,32 @@ if ($tab == 'linkso') {
 		$status .= img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans('DiamantutilsLinkSOByRefOk');
 	} else {
 		$status .= '<span class="opacitymedium">'.$langs->trans('DiamantutilsLinkSOByRefOff').'</span>';
+	}
+	diamantutils_setup_row($langs->trans('DiamantutilsLinkSOStatus'), '', $status);
+}
+
+if ($tab == 'einvoiceunits') {
+	diamantutils_setup_row(
+		$langs->trans('DiamantutilsEInvUnitsEnabled'),
+		$langs->trans('DiamantutilsEInvUnitsEnabledDesc'),
+		$form->selectyesno('DIAMANTUTILS_EINVOICE_UNITS', getDolGlobalInt('DIAMANTUTILS_EINVOICE_UNITS'), 1)
+	);
+
+	// État : module einvoicing présent, hook enregistré (module réactivé)
+	$hooks = (isset($conf->modules_parts['hooks']['diamantutils']) ? $conf->modules_parts['hooks']['diamantutils'] : array());
+	if (!is_array($hooks)) {
+		$hooks = explode(':', (string) $hooks);
+	}
+	if (in_array('einvoicegeneration', $hooks)) {
+		$status = img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans('DiamantutilsEInvUnitsHookOk');
+	} else {
+		$status = img_warning('', 'class="pictofixedwidth"').'<span class="warning">'.$langs->trans('DiamantutilsEInvUnitsHookMissing').'</span>';
+	}
+	$status .= '<br>';
+	if (isModEnabled('einvoicing')) {
+		$status .= img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans('DiamantutilsEInvUnitsModuleOk');
+	} else {
+		$status .= '<span class="opacitymedium">'.$langs->trans('DiamantutilsEInvUnitsModuleOff').'</span>';
 	}
 	diamantutils_setup_row($langs->trans('DiamantutilsLinkSOStatus'), '', $status);
 }
