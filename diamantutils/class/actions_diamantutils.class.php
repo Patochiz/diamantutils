@@ -38,6 +38,9 @@
  *
  * Facture électronique (module einvoicing, contexte einvoicegeneration) :
  *  - beforeEinvoiceXmlBuild : code unité UN/ECE des lignes restées en C62 (lib/einvoiceunits.lib.php).
+ * Champs des fiches (fiches tiers, contact, produit, devis, commande, expédition, facture,
+ * commande et facture fournisseur, réception, projet, intervention) :
+ *  - printCommonFooter : masquage des champs choisis (lib/hidefields.lib.php, js/hidefields.js).
  *
  * L'instance de cette classe est partagée par tous les hooks de la page et HookManager ne
  * vide pas resprints entre deux appels : chaque méthode le vide en entrée.
@@ -125,10 +128,17 @@ class ActionsDiamantutils
 		static $done = false;
 
 		$this->resprints = '';
-		if ($done || empty($GLOBALS['conf']->use_javascript_ajax)) {
+		if (empty($GLOBALS['conf']->use_javascript_ajax)) {
 			return 0;
 		}
 		$contexts = explode(':', (string) $parameters['context']);
+
+		// Champs des fiches masqués (indépendant des autres fonctionnalités, une fois par page)
+		$this->printHiddenFields($contexts);
+
+		if ($done) {
+			return 0;
+		}
 
 		// Expédition : choix de l'entrepôt (onglet Expéditions de la commande) et création du BL
 		if (in_array('ordershipmentcard', $contexts) || in_array('expeditioncard', $contexts)) {
@@ -173,6 +183,30 @@ class ActionsDiamantutils
 		print '<script src="'.dol_buildpath('/diamantutils/js/soustraitance.js', 1).'?v=2.2b"></script>'."\n";
 
 		return 0;
+	}
+
+	/**
+	 * Champs des fiches : script de masquage (lib/hidefields.lib.php, js/hidefields.js)
+	 *
+	 * @param	string[]	$contexts	Contextes de la page
+	 * @return	void
+	 */
+	private function printHiddenFields($contexts)
+	{
+		static $hfdone = false;
+
+		if ($hfdone) {
+			return;
+		}
+		$hfdone = true;
+		dol_include_once('/diamantutils/lib/hidefields.lib.php');
+		if (!diamantutils_hf_enabled()) {
+			return;
+		}
+		$ctx = diamantutils_hf_page_context($contexts);
+		if ($ctx !== '') {
+			print diamantutils_hf_footer_html($ctx);
+		}
 	}
 
 	/**

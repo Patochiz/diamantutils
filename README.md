@@ -12,6 +12,7 @@ Module Dolibarr interne de Diamant Industrie (Dolibarr 20, PHP 8.2, déploiement
 - **Tableau de stock par lots** (menu Produits → Stock) : pour les produits des tags choisis, stock physique, commandes en cours et stock virtuel, et lots en stock avec colisage, pièces par colis et qté par pièce, données Dolibarr seules, section ci-dessous.
 - **Renommer un lot** : bouton sur la fiche lot, numéro remplacé dans le stock et tout l'historique du produit, section ci-dessous.
 - **Colisage sur l'onglet Stock** de la fiche produit : pour un produit à lots, tableau du stock sans dates ni valorisations, avec le colisage du lot modifiable directement ou **calculé et tenu à jour** à chaque mouvement de stock, section ci-dessous.
+- **Champs des fiches** : masquer des champs natifs des fiches (commande, tiers, produit, facture…), avec une liste par fiche et un bouton afficher/masquer, section ci-dessous.
 
 Chaque fonctionnalité a son onglet dans **Configuration → Modules → DiamantUtils**, avec une option pour l'activer ou la désactiver et ses réglages propres. Une fonctionnalité désactivée masque ses menus et pages ; ses données sont conservées.
 
@@ -489,3 +490,35 @@ Tables vérifiées dans Dolibarr 20 et 23. L'identifiant du lot ne change pas : 
 | `class/actions_diamantutils.class.php` | hooks de la fiche lot : bouton, confirmation, action |
 | `admin/setup.php` | réglage dans l'onglet **Stock produit** |
 | `core/modules/modDiamantutils.class.php` | hook `productlotcard`, constante, version |
+
+---
+
+## Champs des fiches (masquer des champs natifs)
+
+### Principe
+
+Dolibarr n'offre pas de réglage pour masquer un champ natif d'une fiche. Ses fiches affichent des lignes `<tr><td>Libellé</td><td>Valeur</td></tr>` sans identifiant : le module reconnaît donc un champ par **son libellé** et par **la fiche** (contexte de hook), et masque la ligne dans le navigateur.
+
+Fiches : tiers, contact, produit, devis, commande client, expédition, facture client, commande fournisseur, réception, facture fournisseur, projet, intervention.
+
+### Mise en service
+
+1. Déposer les fichiers, **désactiver puis réactiver le module** (hooks des fiches).
+2. Onglet **Champs des fiches** : activer la fonctionnalité.
+3. Ouvrir chaque fiche à régler en administrateur : ses libellés s'ajoutent à la liste de l'onglet.
+4. Masquer ou réafficher depuis l'onglet, ou sur la fiche en **mode réglage** (bouton **Champs** en bas à droite : un œil devant chaque libellé, champs masqués visibles en grisé).
+
+### Limites
+
+- Masquage d'affichage seulement : la donnée reste dans le code de la page, les PDF, les listes, les exports et l'API.
+- Libellé traduit (utilisateur dans une autre langue) ou renommé par une mise à jour de Dolibarr : la règle ne s'applique plus et le champ réapparaît.
+- Un même libellé est masqué partout sur la fiche (consultation, modification, création), sauf s'il est obligatoire (`fieldrequired`) : jamais masqué, pour ne pas bloquer la saisie.
+- Ignorés : lignes d'objet (`#tablelines`), bandeau de référence, attributs supplémentaires (visibilité native de Dolibarr).
+
+### Fichiers
+
+- `lib/hidefields.lib.php` : fiches gérées, lecture et écriture des constantes `DIAMANTUTILS_HIDEFIELDS_<CONTEXTE>` (masqués) et `DIAMANTUTILS_HIDEFIELDS_CAT_<CONTEXTE>` (catalogue), script de la fiche.
+- `js/hidefields.js` : repérage des lignes, masquage, mode réglage, envoi des libellés nouveaux.
+- `ajax/hidefields.php` : masquer / réafficher, catalogue, mode réglage (POST, jeton, administrateur).
+- `class/actions_diamantutils.class.php` : `printCommonFooter` → `printHiddenFields()`.
+

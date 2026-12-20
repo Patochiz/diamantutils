@@ -489,6 +489,7 @@ function diamantutils_admin_prepare_head()
 		'stocktable' => array('DiamantutilsStockTableTabTitle', isModEnabled('diamantutils') && getDolGlobalInt('DIAMANTUTILS_STOCKTABLE_ENABLED') > 0),
 		'stockcolisage' => array('DiamantutilsStockColisageTabTitle', isModEnabled('diamantutils') && getDolGlobalInt('DIAMANTUTILS_STOCKCOLISAGE_ENABLED') > 0),
 		'einvoiceunits' => array('DiamantutilsEInvUnitsTabTitle', isModEnabled('diamantutils') && getDolGlobalInt('DIAMANTUTILS_EINVOICE_UNITS') > 0),
+		'hidefields' => array('DiamantutilsHFTabTitle', isModEnabled('diamantutils') && getDolGlobalInt('DIAMANTUTILS_HIDEFIELDS_ENABLED') > 0),
 	);
 
 	$h = 0;

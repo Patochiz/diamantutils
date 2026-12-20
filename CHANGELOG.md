@@ -1,12 +1,23 @@
 # Changelog — DiamantUtils
 
-## 2.16 — Unités de la facture électronique
+## 2.17 — Unités de la facture électronique
 
 - Le module **einvoicing** écrit le code unité « C62 » (pièce) sur toutes les lignes de l'XML. Hook `beforeEinvoiceXmlBuild` (contexte `einvoicegeneration`) : les lignes restées en C62 prennent le code UN/ECE de l'unité Dolibarr de la ligne (m² → MTK, m et ml → MTR, t → TNE, kg → KGM, g → GRM, L → LTR, h → HUR, j → DAY…). Une ligne sans unité ou d'unité inconnue reste en C62.
 - Ne modifie pas einvoicing : une mise à jour du module ne l'écrase pas. Une ligne dont einvoicing a déjà choisi l'unité n'est jamais touchée. Les lignes de l'XML sont rapprochées de celles de la facture par référence produit et quantité.
 - Option `DIAMANTUTILS_EINVOICE_UNITS` (désactivée par défaut) dans l'onglet **Unités facture électronique** ; la désactiver suffit si einvoicing gère un jour les unités.
 - Mise à jour : déposer les fichiers, **désactiver puis réactiver le module** (hook), puis activer l'option. Si le correctif local avait été ajouté à `einvoicing/lib/buildinvoicelines.inc.php`, remettre le fichier d'origine d'einvoicing.
 - Test : `test/einvoiceunits_test.php` (administrateur).
+
+## 2.16 — Champs des fiches : masquer des champs natifs
+
+- Nouvelle fonctionnalité `DIAMANTUTILS_HIDEFIELDS_ENABLED` (désactivée par défaut), onglet **Champs des fiches** de la configuration.
+- Fiches : tiers, contact, produit, devis, commande client, expédition, facture client, commande et facture fournisseur, réception, projet, intervention. Nouveaux contextes de hook `thirdpartycard`, `contactcard`, `invoicecard`, `invoicesuppliercard`, `projectcard`, `interventioncard` (méthode `printCommonFooter`).
+- Un champ est reconnu par son libellé (Dolibarr n'identifie pas les lignes de ses fiches). Lignes masquées par `js/hidefields.js` à l'affichage ; lignes d'objet, tableaux internes et attributs supplémentaires ignorés. Champ obligatoire (`fieldrequired`) jamais masqué.
+- Catalogue des libellés rempli quand un administrateur ouvre une fiche ; liste par fiche dans l'onglet, avec bouton afficher/masquer et « oublier ».
+- Mode réglage (administrateurs, session) : bouton **Champs** en bas à droite des fiches, œil devant chaque libellé, champs masqués visibles en grisé. `ajax/hidefields.php` (POST, jeton vérifié, administrateur).
+- Stockage : constantes `DIAMANTUTILS_HIDEFIELDS_<CONTEXTE>` (masqués) et `DIAMANTUTILS_HIDEFIELDS_CAT_<CONTEXTE>` (catalogue), JSON.
+- Limites : masquage d'affichage seulement (donnée présente dans la page, les PDF, les listes, l'API) ; un libellé traduit dans une autre langue ou renommé par une mise à jour de Dolibarr n'est plus reconnu (le champ réapparaît) ; bandeau de référence non concerné.
+- Mise à jour : déposer les fichiers, **désactiver puis réactiver le module** (hooks), puis activer la fonctionnalité.
 
 ## 2.15 — Renommer un lot
 
