@@ -234,9 +234,20 @@ function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $i
 	$lines = preg_split('/\R/u', trim((string) ($parent['address'] ?? '')));
 	$lines = array_values(array_filter(array_map('trim', $lines), 'strlen'));
 
-	// Sans contact de livraison, einvoicing recopie l'acheteur dans la livraison (ShipToTradeParty) : la
-	// livraison reste à l'agence, c'est-à-dire à l'ancien acheteur, tant qu'aucune adresse n'a été choisie.
-	if (empty($invoiceData['_shipFromContactShip'])) {
+	// La livraison reste à l'agence (ancien acheteur). Cas à couvrir :
+	// - aucun contact de livraison : einvoicing recopie l'acheteur dans la livraison, donc à Rennes ;
+	// - un contact de livraison existe à l'adresse de l'agence : einvoicing l'ignore car elle est identique
+	//   à l'adresse du tiers, et recopie alors l'acheteur ;
+	// - un contact de livraison existe à l'adresse du siège : on revient à l'agence.
+	// Une livraison choisie ailleurs (entrepôt, chantier) est conservée.
+	$norm = function ($value) {
+		return mb_strtoupper(preg_replace('/\s+/u', ' ', trim((string) $value)), 'UTF-8');
+	};
+	$oldship = $invoiceData['_shipFromContactShip'] ?? array();
+	$atparent = !empty($oldship)
+		&& $norm($oldship['zip'] ?? '') === $norm($parent['zip'] ?? '')
+		&& $norm($oldship['town'] ?? '') === $norm($parent['town'] ?? '');
+	if (empty($oldship) || $atparent) {
 		$invoiceData['_shipFromContactShip'] = array(
 			'name' => (string) ($invoiceData['buyername'] ?? ''),
 			'address' => (string) ($invoiceData['buyerlineone'] ?? ''),
@@ -247,13 +258,14 @@ function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $i
 			'town' => (string) ($invoiceData['buyercity'] ?? ''),
 			'country' => (string) ($invoiceData['buyercountry'] ?? ''),
 		);
-		$invoiceData['_shipFromContactBill'] = array(
-			'address' => (string) ($lines[0] ?? ''),
-			'zip' => (string) $parent['zip'],
-			'town' => (string) $parent['town'],
-			'country' => (string) ($parent['country_code'] ?? ($invoiceData['buyercountry'] ?? '')),
-		);
 	}
+	// Adresse de référence d'einvoicing pour décider s'il faut écrire une livraison distincte : le siège
+	$invoiceData['_shipFromContactBill'] = array(
+		'address' => (string) ($lines[0] ?? ''),
+		'zip' => (string) $parent['zip'],
+		'town' => (string) $parent['town'],
+		'country' => (string) ($parent['country_code'] ?? ($invoiceData['buyercountry'] ?? '')),
+	);
 
 	$invoiceData['buyername'] = (string) $parent['name'];
 	$invoiceData['buyerlineone'] = $lines[0] ?? '';

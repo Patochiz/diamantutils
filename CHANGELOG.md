@@ -1,5 +1,8 @@
 # Changelog — DiamantUtils
 
+## 2.20
+- Maison mère : la livraison reste à l'agence même si la facture a déjà un contact « Livraison » (adresse de l'agence ou du siège) ; l'adresse de référence d'einvoicing devient celle du siège.
+
 ## 2.19 — Maison mère : la livraison reste à l'agence
 
 - Sans contact de livraison, einvoicing recopie l'acheteur dans la livraison (`ShipToTradeParty`). Avec l'option **Maison mère** (2.18), la livraison passait donc au siège avec l'acheteur. Elle est maintenant fixée à l'adresse de l'agence avant le remplacement de l'acheteur ; un contact de livraison déjà choisi n'est jamais écrasé.
