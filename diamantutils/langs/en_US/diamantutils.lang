@@ -488,8 +488,8 @@ DiamantutilsLotRenameTable_stocktransfer_stocktransferline = Stock transfer line
 DiamantutilsLotRenameTable_diamantutils_transfo_det = Transformation lines
 DiamantutilsLotRenameTable_diamantutils_stockline = Old stock table lines
 DiamantutilsEInvUnitsTabTitle = E-invoice units
-DiamantutilsEInvUnitsEnabled = Fix the unit codes of the electronic invoice (einvoicing)
-DiamantutilsEInvUnitsEnabledDesc = The einvoicing module writes "C62" (piece) on every line of the XML. This function replaces that code, for lines still at C62, with the UN/ECE code of the line's Dolibarr unit (m2 = MTK, lm and m = MTR, t = TNE, kg = KGM, L = LTR, h = HUR, d = DAY...). A line without a unit, or with an unknown unit, stays at C62. Turn it off if an einvoicing update handles units.
+DiamantutilsEInvUnitsEnabled = Fix the unit codes and VAT numbers of the electronic invoice (einvoicing)
+DiamantutilsEInvUnitsEnabledDesc = The einvoicing module writes "C62" (piece) on every line of the XML. This function replaces that code, for lines still at C62, with the UN/ECE code of the line's Dolibarr unit (m2 = MTK, lm and m = MTR, t = TNE, kg = KGM, L = LTR, h = HUR, d = DAY...). A line without a unit, or with an unknown unit, stays at C62. Spaces in VAT numbers (seller and customer) are also removed (FR 41 420 510 950 -> FR41420510950). Turn it off if an einvoicing update handles these points.
 DiamantutilsEInvUnitsHookOk = einvoicegeneration hook registered
 DiamantutilsEInvUnitsHookMissing = einvoicegeneration hook not registered: disable then re-enable the module.
 DiamantutilsEInvUnitsModuleOk = einvoicing module active

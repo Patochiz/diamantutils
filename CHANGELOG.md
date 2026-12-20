@@ -2,16 +2,17 @@
 
 ## 2.18 — Facture électronique : escompte et maison mère
 
-- **Escompte** (option `DIAMANTUTILS_EINVOICE_DISCOUNT`) : une ligne libre à prix négatif (l'escompte du module escompte, produit 426) fait échouer la règle **BR-27** (prix net négatif). Le hook `beforeEinvoiceXmlBuild` la sort des lignes de l'XML et l'écrit comme remise de document (BG-20) ; total des lignes et total des remises sont ajustés, la base d'imposition et la TVA ne changent pas. Le PDF n'est pas touché ; les avoirs ne sont pas traités.
+- **Escompte** (option `DIAMANTUTILS_EINVOICE_DISCOUNT`) : une ligne libre à prix négatif (l'escompte du module escompte, produit 426) fait échouer les règles **BR-27** et **BR-FR-DEC-03** (prix net négatif). Le hook `beforeEinvoiceXmlBuild` la sort des lignes de l'XML et l'écrit comme remise de document (BG-20) ; total des lignes et total des remises sont ajustés, la base d'imposition et la TVA ne changent pas. Le PDF n'est pas touché ; les avoirs ne sont pas traités.
 - **Maison mère** (option `DIAMANTUTILS_EINVOICE_PARENT`) : commande passée par une agence et facturée au siège. Si le tiers de la facture a une maison mère (champ natif « Maison mère »), l'acheteur de l'XML (nom, adresse, SIREN, TVA) est la maison mère ; la référence de commande et la livraison restent celles de l'agence. Sans effet si la maison mère n'a pas de SIREN ou si l'acheteur a déjà été remplacé par einvoicing.
 - Avec le schéma d'identifiant **0009** d'einvoicing (BT-46 = SIRET), l'identifiant de l'acheteur devient le SIRET du siège (ou est retiré si le siège n'en a pas), jamais celui de l'agence avec l'adresse du siège.
 - Trois options indépendantes (unités et TVA, escompte, maison mère), toutes désactivées par défaut, dans l'onglet **Unités facture électronique**. Correctifs provisoires : à désactiver si einvoicing ou Dolibarr gère ces cas.
 - Mise à jour : déposer les fichiers, puis activer les options (le hook `einvoicegeneration` est déjà enregistré depuis 2.17).
 - Test : `test/einvoiceunits_test.php` (administrateur).
 
-## 2.17 — Unités de la facture électronique
+## 2.17 — Unités et n° de TVA de la facture électronique
 
 - Le module **einvoicing** écrit le code unité « C62 » (pièce) sur toutes les lignes de l'XML. Hook `beforeEinvoiceXmlBuild` (contexte `einvoicegeneration`) : les lignes restées en C62 prennent le code UN/ECE de l'unité Dolibarr de la ligne (m² → MTK, m et ml → MTR, t → TNE, kg → KGM, g → GRM, L → LTR, h → HUR, j → DAY…). Une ligne sans unité ou d'unité inconnue reste en C62.
+- Même hook : les **n° de TVA** du vendeur et du client sont écrits sans espace (`FR 41 420 510 950` → `FR41420510950`). Les identifiants d'un autre type (SIREN) ne sont pas touchés.
 - Ne modifie pas einvoicing : une mise à jour du module ne l'écrase pas. Une ligne dont einvoicing a déjà choisi l'unité n'est jamais touchée. Les lignes de l'XML sont rapprochées de celles de la facture par référence produit et quantité.
 - Option `DIAMANTUTILS_EINVOICE_UNITS` (désactivée par défaut) dans l'onglet **Unités facture électronique** ; la désactiver suffit si einvoicing gère un jour les unités.
 - Mise à jour : déposer les fichiers, **désactiver puis réactiver le module** (hook), puis activer l'option. Si le correctif local avait été ajouté à `einvoicing/lib/buildinvoicelines.inc.php`, remettre le fichier d'origine d'einvoicing.

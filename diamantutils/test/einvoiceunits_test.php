@@ -71,6 +71,20 @@ diamantutils_einvoiceunits_apply($lines2, array(array('ref' => 'A', 'qty' => 3, 
 $results[] = array('Lignes identiques : première', 'MTR', $lines2[1]['billedquantityunitcode'], $lines2[1]['billedquantityunitcode'] === 'MTR');
 $results[] = array('Lignes identiques : seconde', 'MTK', $lines2[2]['billedquantityunitcode'], $lines2[2]['billedquantityunitcode'] === 'MTK');
 
+// N° de TVA : espaces retirés, SIREN (FC) et autres valeurs intacts
+$inv = array(
+	'sellervatnumber' => 'FR 41 420 510 950',
+	'buyervatnumber' => 'FR63898935101',
+	'sellerTaxRegistations' => array(array('type' => 'VA', 'value' => 'FR 41 420 510 950'), array('type' => 'FC', 'value' => '420 510 950')),
+	'buyerTaxRegistations' => array(array('type' => 'VA', 'value' => 'FR63898935101')),
+);
+$nbvat = diamantutils_einvoiceunits_vat($inv);
+$results[] = array('TVA vendeur sans espace', 'FR41420510950', $inv['sellervatnumber'], $inv['sellervatnumber'] === 'FR41420510950');
+$results[] = array('TVA client déjà propre', 'FR63898935101', $inv['buyervatnumber'], $inv['buyervatnumber'] === 'FR63898935101');
+$results[] = array('Identifiant VA du vendeur', 'FR41420510950', $inv['sellerTaxRegistations'][0]['value'], $inv['sellerTaxRegistations'][0]['value'] === 'FR41420510950');
+$results[] = array('SIREN (FC) non modifié', '420 510 950', $inv['sellerTaxRegistations'][1]['value'], $inv['sellerTaxRegistations'][1]['value'] === '420 510 950');
+$results[] = array('Valeurs modifiées', '2', (string) $nbvat, $nbvat === 2);
+
 // Escompte : ligne à prix négatif => remise de document (facture type FA2604-0011)
 $dlines = array(
 	1 => array('prodsellerid' => 'MO_300', 'billedquantity' => 12, 'netpriceamount' => 495.975, 'lineTotalAmount' => 5951.70, 'categoryCode' => 'S', 'rateApplicablePercent' => '20.00'),
