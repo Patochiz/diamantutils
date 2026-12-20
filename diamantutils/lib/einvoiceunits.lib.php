@@ -210,7 +210,8 @@ function diamantutils_einvoiceunits_discounts(array &$linesData, array &$invoice
  * Remplace l'acheteur de l'XML par la maison mère du tiers de la facture (pur calcul, sans accès base)
  *
  * Nom, adresse, SIREN, n° de TVA et identifiants de l'acheteur viennent de la maison mère ; la référence
- * acheteur (BT-10), la livraison et le reste du document ne changent pas. Sans effet si l'acheteur a déjà
+ * acheteur (BT-10) et le reste du document ne changent pas. La livraison (BG-15) reste à l'adresse de
+ * l'agence : einvoicing la recopie sinon de l'acheteur, elle est donc fixée avant le remplacement. Sans effet si l'acheteur a déjà
  * été remplacé par einvoicing (identifiant légal différent de celui du tiers de la facture).
  *
  * @param	array	$invoiceData	En-tête de l'XML, modifié par référence
@@ -232,6 +233,27 @@ function diamantutils_einvoiceunits_buyer(array &$invoiceData, array $parent, $i
 
 	$lines = preg_split('/\R/u', trim((string) ($parent['address'] ?? '')));
 	$lines = array_values(array_filter(array_map('trim', $lines), 'strlen'));
+
+	// Sans contact de livraison, einvoicing recopie l'acheteur dans la livraison (ShipToTradeParty) : la
+	// livraison reste à l'agence, c'est-à-dire à l'ancien acheteur, tant qu'aucune adresse n'a été choisie.
+	if (empty($invoiceData['_shipFromContactShip'])) {
+		$invoiceData['_shipFromContactShip'] = array(
+			'name' => (string) ($invoiceData['buyername'] ?? ''),
+			'address' => (string) ($invoiceData['buyerlineone'] ?? ''),
+			'lineone' => (string) ($invoiceData['buyerlineone'] ?? ''),
+			'linetwo' => (string) ($invoiceData['buyerlinetwo'] ?? ''),
+			'linethree' => (string) ($invoiceData['buyerlinethree'] ?? ''),
+			'zip' => (string) ($invoiceData['buyerpostcode'] ?? ''),
+			'town' => (string) ($invoiceData['buyercity'] ?? ''),
+			'country' => (string) ($invoiceData['buyercountry'] ?? ''),
+		);
+		$invoiceData['_shipFromContactBill'] = array(
+			'address' => (string) ($lines[0] ?? ''),
+			'zip' => (string) $parent['zip'],
+			'town' => (string) $parent['town'],
+			'country' => (string) ($parent['country_code'] ?? ($invoiceData['buyercountry'] ?? '')),
+		);
+	}
 
 	$invoiceData['buyername'] = (string) $parent['name'];
 	$invoiceData['buyerlineone'] = $lines[0] ?? '';
